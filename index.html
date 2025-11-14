@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>妙麗狗狗年齡計算機</title>
+  <style>
+    body{font-family: -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,"Helvetica Neue",Arial; padding:24px; background:#f7f7fb; color:#111}
+    .card{max-width:520px;margin:16px auto;padding:20px;background:#fff;border-radius:12px;box-shadow:0 6px 18px rgba(20,20,40,0.08)}
+    label{display:block;margin-top:12px;font-weight:600}
+    select,input{width:100%;padding:8px 10px;margin-top:6px;border-radius:8px;border:1px solid #ddd;font-size:15px}
+    .row{display:flex;gap:8px}
+    .row select{flex:1}
+    button{margin-top:16px;padding:10px 14px;border-radius:10px;border:0;background:#4f46e5;color:#fff;font-weight:700;cursor:pointer}
+    .result{margin-top:18px;padding:14px;background:#fbfbff;border-radius:10px;border:1px solid #eee}
+    .muted{color:#666;font-size:13px}
+    .small{font-size:14px}
+    .footer{margin-top:10px;color:#666;font-size:13px}
+    .formula-select{margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>妙麗狗狗年齡計算機</h2>
+    <p class="muted">請選擇狗狗出生日，按下「計算」查看狗狗實際年齡與換算成人類年齡（提供兩種常見換算公式）。</p>
+
+    <label for="birth">狗狗出生日</label>
+    <div class="row">
+      <select id="year"></select>
+      <select id="month"></select>
+      <select id="day"></select>
+    </div>
+
+    <label>換算公式</label>
+    <select id="formula" class="formula-select">
+      <option value="traditional">傳統公式（第1年=15，人年；第2年=9；此後每年=5）</option>
+      <option value="scientific">科學公式（2019 研究常用：人年 = 16 * ln(狗年) + 31）</option>
+    </select>
+
+    <button id="calc">計算</button>
+
+    <div id="output" class="result" aria-live="polite" style="display:none">
+      <div><strong>狗狗年齡：</strong><span id="dog-age"></span></div>
+      <div style="margin-top:8px"><strong>換算人類的年齡：</strong><span id="human-age"></span></div>
+      <p class="footer">備註：不同來源的換算方式會略有出入。可從上方下拉選單切換公式。</p>
+    </div>
+  </div>
+
+  <script>
+    // 初始化年、月、日下拉
+    const yearEl = document.getElementById('year');
+    const monthEl = document.getElementById('month');
+    const dayEl = document.getElementById('day');
+    const today = new Date();
+
+    const startYear = today.getFullYear();
+    for(let y = startYear; y >= 1990; y--){
+      const opt = document.createElement('option');
+      opt.value = y; opt.textContent = y + '年';
+      yearEl.appendChild(opt);
+    }
+    for(let m = 1; m <= 12; m++){
+      const opt = document.createElement('option');
+      opt.value = m; opt.textContent = m + '月';
+      monthEl.appendChild(opt);
+    }
+    function populateDays(){
+      const y = parseInt(yearEl.value,10);
+      const m = parseInt(monthEl.value,10);
+      const days = new Date(y, m, 0).getDate();
+      dayEl.innerHTML = '';
+      for(let d = 1; d <= days; d++){
+        const opt = document.createElement('option'); opt.value = d; opt.textContent = d + '日'; dayEl.appendChild(opt);
+      }
+    }
+    // 預設為今天
+    yearEl.value = today.getFullYear();
+    monthEl.value = today.getMonth()+1;
+    populateDays();
+    dayEl.value = today.getDate();
+
+    yearEl.addEventListener('change', populateDays);
+    monthEl.addEventListener('change', populateDays);
+
+    function calcAgeParts(birthDate, refDate){
+      // 回傳年、月、日（整數）
+      if(birthDate > refDate) return null;
+      let by = birthDate.getFullYear(), bm = birthDate.getMonth(), bd = birthDate.getDate();
+      let ry = refDate.getFullYear(), rm = refDate.getMonth(), rd = refDate.getDate();
+      let year = ry - by;
+      let month = rm - bm;
+      let day = rd - bd;
+      if(day < 0){
+        month -= 1;
+        // borrow days from previous month
+        const prevMonthLastDay = new Date(refDate.getFullYear(), refDate.getMonth(), 0).getDate();
+        day += prevMonthLastDay;
+      }
+      if(month < 0){
+        year -= 1; month += 12;
+      }
+      return {year, month, day};
+    }
+
+    function toDecimalYears(parts){
+      // 年 + 月/12 + 日/365
+      return parts.year + (parts.month / 12) + (parts.day / 365);
+    }
+
+    function humanEquivalent(dogYearsDecimal, formula){
+      if(dogYearsDecimal <= 0) return 0;
+      if(formula === 'traditional'){
+        // 第一年：15；第二年：9；之後每年：5
+        if(dogYearsDecimal <= 1){
+          return 15 * dogYearsDecimal; // 線性攤分
+        } else if(dogYearsDecimal <= 2){
+          return 15 + 9 * (dogYearsDecimal - 1);
+        } else {
+          return 15 + 9 + 5 * (dogYearsDecimal - 2);
+        }
+      } else if(formula === 'scientific'){
+        // 需確保狗年 > 0
+        const years = Math.max(dogYearsDecimal, 0.0001);
+        return 16 * Math.log(years) + 31; // 來自研究的常見映射
+      }
+      return null;
+    }
+
+    document.getElementById('calc').addEventListener('click', ()=>{
+      const y = parseInt(yearEl.value,10);
+      const m = parseInt(monthEl.value,10);
+      const d = parseInt(dayEl.value,10);
+      const formula = document.getElementById('formula').value;
+      const birth = new Date(y, m-1, d);
+      const ref = new Date();
+      const parts = calcAgeParts(birth, ref);
+      const outWrap = document.getElementById('output');
+      if(!parts){
+        outWrap.style.display = 'block';
+        document.getElementById('dog-age').textContent = '出生日在未來，請重新選擇。';
+        document.getElementById('human-age').textContent = '-';
+        return;
+      }
+      const decYears = toDecimalYears(parts);
+      // 格式化：X年 Y月 Z日
+      let ageText = parts.year + ' 年 ' + parts.month + ' 月 ' + parts.day + ' 日';
+      // 若未滿1年顯示月與日
+      if(parts.year === 0){
+        ageText = parts.month + ' 月 ' + parts.day + ' 日';
+      }
+      const human = humanEquivalent(decYears, formula);
+      const humanText = (human === null) ? '-' : human.toFixed(1) + ' 歲（使用：' + (formula==='traditional'?'傳統公式':'科學公式') + '）';
+
+      document.getElementById('dog-age').textContent = ageText;
+      document.getElementById('human-age').textContent = humanText;
+      outWrap.style.display = 'block';
+    });
+
+  </script>
+</body>
+</html>
